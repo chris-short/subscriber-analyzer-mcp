@@ -1,0 +1,51 @@
+{
+  "name": "subscriber-analyzer",
+  "version": "1.0.0",
+  "description": "MCP server that analyzes subscriber CSV exports — domain counts, corporate/gov/edu breakdown, and notable email detection. Buttondown-first, generic fallback.",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "subscriber-analyzer": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "start": "node dist/index.js",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "csv-parse": "^5.5.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.5.0"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "mcp",
+    "newsletter",
+    "subscribers",
+    "email",
+    "analytics",
+    "buttondown",
+    "devops"
+  ],
+  "author": "Chris Short <chris@chrisshort.net> (https://chrisshort.net)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chrisshort/subscriber-analyzer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/chrisshort/subscriber-analyzer/issues"
+  },
+  "homepage": "https://github.com/chrisshort/subscriber-analyzer#readme"
+}

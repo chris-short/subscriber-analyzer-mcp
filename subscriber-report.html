@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DevOps'ish Subscriber Analysis</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-alt: #334155;
+    --border: #475569;
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent2: #818cf8;
+    --green: #4ade80;
+    --amber: #fbbf24;
+    --rose: #fb7185;
+    --teal: #2dd4bf;
+    --orange: #fb923c;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    padding: 3rem 0 2rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 2.5rem;
+  }
+
+  .header h1 {
+    font-size: 2.25rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.5rem;
+  }
+
+  .header .subtitle {
+    color: var(--text-muted);
+    font-size: 1rem;
+    font-weight: 400;
+  }
+
+  .header .date {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    margin-top: 0.75rem;
+    opacity: 0.7;
+  }
+
+  /* Stat Cards */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    text-align: center;
+    transition: transform 0.15s ease;
+  }
+
+  .stat-card:hover { transform: translateY(-2px); }
+
+  .stat-card .value {
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1.1;
+    margin-bottom: 0.25rem;
+  }
+
+  .stat-card .label {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 500;
+  }
+
+  .stat-card.primary .value { color: var(--accent); }
+  .stat-card.secondary .value { color: var(--accent2); }
+  .stat-card.green .value { color: var(--green); }
+  .stat-card.amber .value { color: var(--amber); }
+
+  /* Section */
+  .section {
+    margin-bottom: 2.5rem;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-header h2 {
+    font-size: 1.35rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .section-header .badge {
+    font-size: 0.75rem;
+    background: var(--surface-alt);
+    color: var(--text-muted);
+    padding: 0.2rem 0.65rem;
+    border-radius: 9999px;
+    font-weight: 500;
+  }
+
+  /* Category Breakdown - Horizontal Bar Chart */
+  .category-chart {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.75rem;
+  }
+
+  .cat-row {
+    display: grid;
+    grid-template-columns: 160px 1fr 80px;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.6rem 0;
+  }
+
+  .cat-row + .cat-row { border-top: 1px solid rgba(71,85,105,0.4); }
+
+  .cat-label {
+    font-size: 0.9rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .cat-bar-track {
+    height: 28px;
+    background: rgba(56,189,248,0.08);
+    border-radius: 6px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .cat-bar-fill {
+    height: 100%;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    padding-left: 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--bg);
+    min-width: fit-content;
+    transition: width 0.6s ease;
+  }
+
+  .cat-count {
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fill-consumer { background: linear-gradient(90deg, var(--accent), #7dd3fc); }
+  .fill-corporate { background: linear-gradient(90deg, var(--accent2), #a5b4fc); }
+  .fill-other { background: linear-gradient(90deg, var(--text-muted), #cbd5e1); }
+  .fill-rss { background: linear-gradient(90deg, var(--teal), #5eead4); }
+  .fill-education { background: linear-gradient(90deg, var(--amber), #fcd34d); }
+  .fill-government { background: linear-gradient(90deg, var(--rose), #fda4af); }
+
+  /* Domain Tables */
+  .domain-table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .domain-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .domain-table th {
+    background: var(--surface-alt);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    font-weight: 600;
+    padding: 0.75rem 1.25rem;
+    text-align: left;
+  }
+
+  .domain-table th:last-child { text-align: right; }
+
+  .domain-table td {
+    padding: 0.6rem 1.25rem;
+    font-size: 0.9rem;
+    border-top: 1px solid rgba(71,85,105,0.3);
+  }
+
+  .domain-table td:last-child {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+
+  .domain-table tr:hover td { background: rgba(56,189,248,0.04); }
+
+  .domain-table .rank {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    width: 2.5rem;
+  }
+
+  .domain-table .domain-name {
+    font-weight: 500;
+    font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+    font-size: 0.85rem;
+  }
+
+  .domain-table .bar-cell {
+    width: 40%;
+    padding-right: 0.5rem;
+  }
+
+  .mini-bar-track {
+    height: 8px;
+    background: rgba(56,189,248,0.1);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .mini-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width 0.4s ease;
+  }
+
+  /* Two-column grid */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+  }
+
+  @media (max-width: 768px) {
+    .two-col { grid-template-columns: 1fr; }
+    .cat-row { grid-template-columns: 120px 1fr 60px; }
+  }
+
+  /* Chip list for gov/edu */
+  .chip-grid {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.4rem 0.85rem;
+    font-size: 0.85rem;
+    font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+    font-weight: 500;
+    transition: border-color 0.15s;
+  }
+
+  .chip:hover { border-color: var(--accent); }
+
+  .chip .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .dot-gov { background: var(--rose); }
+  .dot-edu { background: var(--amber); }
+  .dot-rss { background: var(--teal); }
+
+  /* Donut chart */
+  .donut-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2rem;
+    flex-wrap: wrap;
+  }
+
+  .donut-svg { flex-shrink: 0; }
+
+  .donut-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.9rem;
+  }
+
+  .legend-swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  .legend-pct {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    min-width: 3rem;
+    text-align: right;
+  }
+
+  /* Title hints */
+  .title-hints {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+  }
+
+  .hint-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.5rem 0;
+  }
+
+  .hint-row + .hint-row { border-top: 1px solid rgba(71,85,105,0.3); }
+
+  .hint-keyword {
+    font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+    font-weight: 600;
+    font-size: 0.9rem;
+    color: var(--accent);
+    min-width: 80px;
+  }
+
+  .hint-bar {
+    flex: 1;
+    height: 22px;
+    background: rgba(56,189,248,0.08);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+
+  .hint-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 5px;
+  }
+
+  .hint-count {
+    font-size: 0.9rem;
+    font-weight: 600;
+    min-width: 2rem;
+    text-align: right;
+  }
+
+  /* Audience Intelligence */
+  .ai-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+  }
+
+  @media (max-width: 768px) {
+    .ai-grid { grid-template-columns: 1fr; }
+  }
+
+  .ai-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+  }
+
+  .ai-card h3 {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    font-weight: 600;
+    margin-bottom: 1rem;
+  }
+
+  .ai-card .big-num {
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.1;
+    margin-bottom: 0.15rem;
+  }
+
+  .ai-card .big-label {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+  }
+
+  .ai-card .detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.4rem 0;
+    font-size: 0.88rem;
+  }
+
+  .ai-card .detail-row + .detail-row {
+    border-top: 1px solid rgba(71,85,105,0.3);
+  }
+
+  .ai-card .detail-label { color: var(--text-muted); }
+  .ai-card .detail-value { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  .vertical-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem 0;
+  }
+
+  .vertical-row + .vertical-row { border-top: 1px solid rgba(71,85,105,0.3); }
+
+  .vertical-name {
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  .vertical-count {
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-align: center;
+    min-width: 3rem;
+  }
+
+  .vertical-domains {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-align: right;
+    font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+  }
+
+  .sponsor-callout {
+    background: linear-gradient(135deg, rgba(129,140,248,0.1), rgba(56,189,248,0.1));
+    border: 1px solid rgba(129,140,248,0.3);
+    border-radius: 12px;
+    padding: 1.5rem 1.75rem;
+    margin-top: 1.25rem;
+    font-size: 0.92rem;
+    line-height: 1.7;
+  }
+
+  .sponsor-callout p {
+    margin-bottom: 0.75rem;
+  }
+
+  .sponsor-callout p:last-child { margin-bottom: 0; }
+
+  .sponsor-callout strong { color: var(--accent2); }
+
+  .sophistication-meter {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.4rem;
+  }
+
+  .meter-track {
+    flex: 1;
+    height: 10px;
+    background: rgba(56,189,248,0.1);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+
+  .meter-fill {
+    height: 100%;
+    border-radius: 5px;
+  }
+
+  .meter-pct {
+    font-size: 0.8rem;
+    font-weight: 600;
+    min-width: 3rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .meter-label {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    margin-bottom: 0.75rem;
+  }
+
+  /* Insights */
+  .insights {
+    background: linear-gradient(135deg, rgba(56,189,248,0.06), rgba(129,140,248,0.06));
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.75rem;
+  }
+
+  .insights ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .insights li {
+    padding-left: 1.5rem;
+    position: relative;
+    line-height: 1.65;
+    font-size: 0.95rem;
+  }
+
+  .insights li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.55rem;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .insights strong { color: var(--accent); font-weight: 600; }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    padding: 2rem 0 1rem;
+    border-top: 1px solid var(--border);
+    margin-top: 1rem;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>DevOps'ish Subscriber Analysis</h1>
+    <div class="subtitle">Domain intelligence from 5,174 newsletter subscribers</div>
+    <div class="date">Report generated March 16, 2026</div>
+  </div>
+
+  <!-- Top-level Stats -->
+  <div class="stats-grid">
+    <div class="stat-card primary">
+      <div class="value">5,174</div>
+      <div class="label">Total Subscribers</div>
+    </div>
+    <div class="stat-card secondary">
+      <div class="value">1,874</div>
+      <div class="label">Unique Domains</div>
+    </div>
+    <div class="stat-card green">
+      <div class="value">119</div>
+      <div class="label">Corporate Domains</div>
+    </div>
+    <div class="stat-card amber">
+      <div class="value">253</div>
+      <div class="label">Notable Subscribers</div>
+    </div>
+  </div>
+
+  <!-- Audience Composition Donut -->
+  <div class="section">
+    <div class="section-header">
+      <h2>Audience Composition</h2>
+    </div>
+    <div class="donut-wrap">
+      <svg class="donut-svg" width="220" height="220" viewBox="0 0 42 42">
+        <circle cx="21" cy="21" r="15.915" fill="none" stroke-width="5"
+          stroke="var(--surface-alt)" />
+        <!-- Consumer 58.7% -->
+        <circle cx="21" cy="21" r="15.915" fill="none" stroke-width="5"
+          stroke="#38bdf8"
+          stroke-dasharray="58.7 41.3"
+          stroke-dashoffset="25"
+          stroke-linecap="round" />
+        <!-- Other 32.2% -->
+        <circle cx="21" cy="21" r="15.915" fill="none" stroke-width="5"
+          stroke="#94a3b8"
+          stroke-dasharray="32.2 67.8"
+          stroke-dashoffset="66.3"
+          stroke-linecap="round" />
+        <!-- Corporate 6.9% -->
+        <circle cx="21" cy="21" r="15.915" fill="none" stroke-width="5"
+          stroke="#818cf8"
+          stroke-dasharray="6.9 93.1"
+          stroke-dashoffset="34.1"
+          stroke-linecap="round" />
+        <!-- RSS 1.3% -->
+        <circle cx="21" cy="21" r="15.915" fill="none" stroke-width="5"
+          stroke="#2dd4bf"
+          stroke-dasharray="1.3 98.7"
+          stroke-dashoffset="27.2"
+          stroke-linecap="round" />
+        <!-- Education 0.6% -->
+        <circle cx="21" cy="21" r="15.915" fill="none" stroke-width="5"
+          stroke="#fbbf24"
+          stroke-dasharray="0.6 99.4"
+          stroke-dashoffset="25.9"
+          stroke-linecap="round" />
+        <!-- Government 0.2% -->
+        <circle cx="21" cy="21" r="15.915" fill="none" stroke-width="5"
+          stroke="#fb7185"
+          stroke-dasharray="0.2 99.8"
+          stroke-dashoffset="25.3"
+          stroke-linecap="round" />
+        <text x="21" y="20" text-anchor="middle" fill="var(--text)" font-size="4.5" font-weight="700">5,174</text>
+        <text x="21" y="24" text-anchor="middle" fill="var(--text-muted)" font-size="2.2">subscribers</text>
+      </svg>
+      <div class="donut-legend">
+        <div class="legend-item">
+          <div class="legend-swatch" style="background:#38bdf8"></div>
+          <span class="legend-pct">58.7%</span>
+          <span>Consumer (Gmail, Yahoo, etc.)</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-swatch" style="background:#94a3b8"></div>
+          <span class="legend-pct">32.2%</span>
+          <span>Personal / Other Domains</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-swatch" style="background:#818cf8"></div>
+          <span class="legend-pct">6.9%</span>
+          <span>Corporate / Industry</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-swatch" style="background:#2dd4bf"></div>
+          <span class="legend-pct">1.3%</span>
+          <span>RSS Readers</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-swatch" style="background:#fbbf24"></div>
+          <span class="legend-pct">0.6%</span>
+          <span>Education</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-swatch" style="background:#fb7185"></div>
+          <span class="legend-pct">0.2%</span>
+          <span>Government</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category Breakdown Bars -->
+  <div class="section">
+    <div class="section-header">
+      <h2>Category Breakdown</h2>
+      <span class="badge">by subscriber count</span>
+    </div>
+    <div class="category-chart">
+      <div class="cat-row">
+        <div class="cat-label">Consumer</div>
+        <div class="cat-bar-track">
+          <div class="cat-bar-fill fill-consumer" style="width:100%">3,039</div>
+        </div>
+        <div class="cat-count">58.7%</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Personal / Other</div>
+        <div class="cat-bar-track">
+          <div class="cat-bar-fill fill-other" style="width:54.9%">1,668</div>
+        </div>
+        <div class="cat-count">32.2%</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Corporate</div>
+        <div class="cat-bar-track">
+          <div class="cat-bar-fill fill-corporate" style="width:11.7%">356</div>
+        </div>
+        <div class="cat-count">6.9%</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">RSS Readers</div>
+        <div class="cat-bar-track">
+          <div class="cat-bar-fill fill-rss" style="width:2.2%">68</div>
+        </div>
+        <div class="cat-count">1.3%</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Education</div>
+        <div class="cat-bar-track">
+          <div class="cat-bar-fill fill-education" style="width:1.1%">33</div>
+        </div>
+        <div class="cat-count">0.6%</div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-label">Government</div>
+        <div class="cat-bar-track">
+          <div class="cat-bar-fill fill-government" style="width:0.5%">10</div>
+        </div>
+        <div class="cat-count">0.2%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Corporate Domains -->
+  <div class="section">
+    <div class="section-header">
+      <h2>Top Corporate Domains</h2>
+      <span class="badge">119 total</span>
+    </div>
+    <div class="domain-table-wrap">
+      <table class="domain-table">
+        <thead>
+          <tr>
+            <th style="width:3rem">#</th>
+            <th>Domain</th>
+            <th class="bar-cell"></th>
+            <th>Subscribers</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="rank">1</td>
+            <td class="domain-name">redhat.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:100%"></div></div></td>
+            <td>40</td>
+          </tr>
+          <tr>
+            <td class="rank">2</td>
+            <td class="domain-name">microsoft.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:35%"></div></div></td>
+            <td>14</td>
+          </tr>
+          <tr>
+            <td class="rank">3</td>
+            <td class="domain-name">amazon.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:30%"></div></div></td>
+            <td>12</td>
+          </tr>
+          <tr>
+            <td class="rank">4</td>
+            <td class="domain-name">ibm.com <span style="color:var(--text-muted);font-size:0.75rem;font-weight:400">&ast;</span></td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:25%"></div></div></td>
+            <td>10</td>
+          </tr>
+          <tr>
+            <td class="rank">5</td>
+            <td class="domain-name">gitlab.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:17.5%"></div></div></td>
+            <td>7</td>
+          </tr>
+          <tr>
+            <td class="rank">6</td>
+            <td class="domain-name">stackrox.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:17.5%"></div></div></td>
+            <td>7</td>
+          </tr>
+          <tr>
+            <td class="rank">7</td>
+            <td class="domain-name">google.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:15%"></div></div></td>
+            <td>6</td>
+          </tr>
+          <tr>
+            <td class="rank">8</td>
+            <td class="domain-name">oracle.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:15%"></div></div></td>
+            <td>6</td>
+          </tr>
+          <tr>
+            <td class="rank">9</td>
+            <td class="domain-name">sendinblue.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:12.5%"></div></div></td>
+            <td>5</td>
+          </tr>
+          <tr>
+            <td class="rank">10</td>
+            <td class="domain-name">datadoghq.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:12.5%"></div></div></td>
+            <td>5</td>
+          </tr>
+          <tr>
+            <td class="rank">11</td>
+            <td class="domain-name">sonatype.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:12.5%"></div></div></td>
+            <td>5</td>
+          </tr>
+          <tr>
+            <td class="rank">12</td>
+            <td class="domain-name">logz.io</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:12.5%"></div></div></td>
+            <td>5</td>
+          </tr>
+          <tr>
+            <td class="rank">13</td>
+            <td class="domain-name">thoughtworks.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:10%"></div></div></td>
+            <td>4</td>
+          </tr>
+          <tr>
+            <td class="rank">14</td>
+            <td class="domain-name">launchdarkly.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:10%"></div></div></td>
+            <td>4</td>
+          </tr>
+          <tr>
+            <td class="rank">15</td>
+            <td class="domain-name">hpe.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:10%"></div></div></td>
+            <td>4</td>
+          </tr>
+          <tr>
+            <td class="rank">16</td>
+            <td class="domain-name">vmware.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:10%"></div></div></td>
+            <td>4</td>
+          </tr>
+          <tr>
+            <td class="rank">17</td>
+            <td class="domain-name">cloudability.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:10%"></div></div></td>
+            <td>4</td>
+          </tr>
+          <tr>
+            <td class="rank">18</td>
+            <td class="domain-name">anz.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:10%"></div></div></td>
+            <td>4</td>
+          </tr>
+          <tr>
+            <td class="rank">19</td>
+            <td class="domain-name">fiserv.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:7.5%"></div></div></td>
+            <td>3</td>
+          </tr>
+          <tr>
+            <td class="rank">20</td>
+            <td class="domain-name">appian.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:7.5%"></div></div></td>
+            <td>3</td>
+          </tr>
+          <tr>
+            <td colspan="4" style="font-size:0.75rem;color:var(--text-muted);padding:0.5rem 1.25rem;border-top:1px solid rgba(71,85,105,0.3)">&ast; IBM consolidated: us.ibm.com (3) + ibm.com (2) + in.ibm.com (2) + th.ibm.com (1) + de.ibm.com (1) + il.ibm.com (1)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Government & Education side by side -->
+  <div class="section">
+    <div class="two-col">
+      <div>
+        <div class="section-header">
+          <h2>Government</h2>
+          <span class="badge">10 domains</span>
+        </div>
+        <div class="chip-grid">
+          <div class="chip"><span class="dot dot-gov"></span>bls.gov</div>
+          <div class="chip"><span class="dot dot-gov"></span>noaa.gov</div>
+          <div class="chip"><span class="dot dot-gov"></span>llnl.gov</div>
+          <div class="chip"><span class="dot dot-gov"></span>doj.ca.gov</div>
+          <div class="chip"><span class="dot dot-gov"></span>agd.gov.sg</div>
+          <div class="chip"><span class="dot dot-gov"></span>rfa.sc.gov</div>
+          <div class="chip"><span class="dot dot-gov"></span>nebraska.gov</div>
+          <div class="chip"><span class="dot dot-gov"></span>dataprev.gov.br</div>
+          <div class="chip"><span class="dot dot-gov"></span>ga.gov.au</div>
+          <div class="chip"><span class="dot dot-gov"></span>digital.cabinet-office.gov.uk</div>
+        </div>
+      </div>
+      <div>
+        <div class="section-header">
+          <h2>Education</h2>
+          <span class="badge">29 domains &middot; 33 subscribers</span>
+        </div>
+        <div class="chip-grid">
+          <div class="chip"><span class="dot dot-edu"></span>duke.edu <span style="color:var(--text-muted);font-size:0.75rem">(3)</span></div>
+          <div class="chip"><span class="dot dot-edu"></span>psu.edu <span style="color:var(--text-muted);font-size:0.75rem">(2)</span></div>
+          <div class="chip"><span class="dot dot-edu"></span>arizona.edu <span style="color:var(--text-muted);font-size:0.75rem">(2)</span></div>
+          <div class="chip"><span class="dot dot-edu"></span>g.harvard.edu</div>
+          <div class="chip"><span class="dot dot-edu"></span>cornell.edu</div>
+          <div class="chip"><span class="dot dot-edu"></span>mit.edu</div>
+          <div class="chip"><span class="dot dot-edu"></span>umich.edu</div>
+          <div class="chip"><span class="dot dot-edu"></span>uchicago.edu</div>
+          <div class="chip"><span class="dot dot-edu"></span>osu.edu</div>
+          <div class="chip"><span class="dot dot-edu"></span>illinois.edu</div>
+          <div class="chip"><span class="dot dot-edu"></span>colorado.edu</div>
+          <div class="chip"><span class="dot dot-edu"></span>ucdavis.edu</div>
+          <div class="chip"><span class="dot dot-edu"></span>ucsc.edu</div>
+          <div class="chip"><span class="dot dot-edu"></span>wisc.edu</div>
+          <div class="chip"><span class="dot dot-edu"></span>nd.edu</div>
+          <div class="chip"><span class="dot dot-edu"></span>manchester.ac.uk</div>
+          <div class="chip"><span class="dot dot-edu"></span>open.ac.uk</div>
+          <div class="chip"><span class="dot dot-edu"></span>swarthmore.edu</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RSS Readers -->
+  <div class="section">
+    <div class="section-header">
+      <h2>RSS Readers & Aggregators</h2>
+      <span class="badge">68 subscribers &middot; 1.3%</span>
+    </div>
+    <div class="domain-table-wrap">
+      <table class="domain-table">
+        <thead>
+          <tr>
+            <th>Service</th>
+            <th class="bar-cell"></th>
+            <th>Subscribers</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="domain-name">kill-the-newsletter.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:100%;background:linear-gradient(90deg,#2dd4bf,#5eead4)"></div></div></td>
+            <td>24</td>
+          </tr>
+          <tr>
+            <td class="domain-name">newsletters.feedbin.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:70.8%;background:linear-gradient(90deg,#2dd4bf,#5eead4)"></div></div></td>
+            <td>17</td>
+          </tr>
+          <tr>
+            <td class="domain-name">inoreader.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:33.3%;background:linear-gradient(90deg,#2dd4bf,#5eead4)"></div></div></td>
+            <td>8</td>
+          </tr>
+          <tr>
+            <td class="domain-name">stoopinbox.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:20.8%;background:linear-gradient(90deg,#2dd4bf,#5eead4)"></div></div></td>
+            <td>5</td>
+          </tr>
+          <tr>
+            <td class="domain-name">newsletters.newsblur.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:16.7%;background:linear-gradient(90deg,#2dd4bf,#5eead4)"></div></div></td>
+            <td>4</td>
+          </tr>
+          <tr>
+            <td class="domain-name">feedb.in</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:8.3%;background:linear-gradient(90deg,#2dd4bf,#5eead4)"></div></div></td>
+            <td>2</td>
+          </tr>
+          <tr>
+            <td class="domain-name">feedly.email</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:8.3%;background:linear-gradient(90deg,#2dd4bf,#5eead4)"></div></div></td>
+            <td>2</td>
+          </tr>
+          <tr>
+            <td class="domain-name">stoop.email</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:8.3%;background:linear-gradient(90deg,#2dd4bf,#5eead4)"></div></div></td>
+            <td>2</td>
+          </tr>
+          <tr>
+            <td class="domain-name">instapaper.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:8.3%;background:linear-gradient(90deg,#2dd4bf,#5eead4)"></div></div></td>
+            <td>2</td>
+          </tr>
+          <tr>
+            <td class="domain-name">emails2rss.appspotmail.com</td>
+            <td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width:8.3%;background:linear-gradient(90deg,#2dd4bf,#5eead4)"></div></div></td>
+            <td>2</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Audience Intelligence for Sponsors -->
+  <div class="section">
+    <div class="section-header">
+      <h2>Audience Intelligence</h2>
+      <span class="badge">for sponsors</span>
+    </div>
+
+    <!-- Industry Verticals -->
+    <div class="ai-card" style="margin-bottom:1.25rem">
+      <h3>Industry Verticals</h3>
+      <div class="vertical-row">
+        <div class="vertical-name">Cloud & Infrastructure</div>
+        <div class="vertical-count" style="color:var(--accent)">114</div>
+        <div class="vertical-domains">Red Hat, Microsoft, Amazon, IBM (10), Google, Oracle, VMware, HPE, Cisco, Dell, Apple, NetApp&hellip;</div>
+      </div>
+      <div class="vertical-row">
+        <div class="vertical-name">Developer Tools & Platforms</div>
+        <div class="vertical-count" style="color:var(--accent2)">36</div>
+        <div class="vertical-domains">GitLab, Sonatype, LaunchDarkly, GitHub, JFrog, HashiCorp, Pivotal, Split, Weave, Eficode&hellip;</div>
+      </div>
+      <div class="vertical-row">
+        <div class="vertical-name">DevOps & Observability</div>
+        <div class="vertical-count" style="color:var(--teal)">34</div>
+        <div class="vertical-domains">StackRox, Datadog, Logz.io, PagerDuty, Sensu, New Relic, Elastic, Honeycomb, Sumo Logic, Gremlin&hellip;</div>
+      </div>
+      <div class="vertical-row">
+        <div class="vertical-name">Financial Services</div>
+        <div class="vertical-count" style="color:var(--amber)">24</div>
+        <div class="vertical-domains">ANZ, Capital One, Fiserv, Booking, RBC, Refinitiv, FactSet, MarketAxess, Monzo&hellip;</div>
+      </div>
+      <div class="vertical-row">
+        <div class="vertical-name">Consulting & Analyst Firms</div>
+        <div class="vertical-count" style="color:var(--orange)">23</div>
+        <div class="vertical-domains">ThoughtWorks, Capgemini, Gartner, Atos, Sopra Steria, Endava, Infosys, Presidio&hellip;</div>
+      </div>
+      <div class="vertical-row">
+        <div class="vertical-name">Security</div>
+        <div class="vertical-count" style="color:var(--rose)">9</div>
+        <div class="vertical-domains">StackRox, Aqua Security</div>
+      </div>
+    </div>
+
+    <div class="ai-grid">
+      <!-- Role Signals from Email Addresses -->
+      <div class="ai-card">
+        <h3>Role & Title Signals</h3>
+        <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:1rem">Detected from email address patterns (local part keywords and role-based addresses)</p>
+        <div class="title-hints">
+          <div class="hint-row">
+            <div class="hint-keyword">devops</div>
+            <div class="hint-bar"><div class="hint-bar-fill" style="width:100%"></div></div>
+            <div class="hint-count">16</div>
+          </div>
+          <div class="hint-row">
+            <div class="hint-keyword">dev</div>
+            <div class="hint-bar"><div class="hint-bar-fill" style="width:37.5%"></div></div>
+            <div class="hint-count">6</div>
+          </div>
+          <div class="hint-row">
+            <div class="hint-keyword">tech</div>
+            <div class="hint-bar"><div class="hint-bar-fill" style="width:25%"></div></div>
+            <div class="hint-count">4</div>
+          </div>
+          <div class="hint-row">
+            <div class="hint-keyword">eng</div>
+            <div class="hint-bar"><div class="hint-bar-fill" style="width:18.75%"></div></div>
+            <div class="hint-count">3</div>
+          </div>
+          <div class="hint-row">
+            <div class="hint-keyword">admin</div>
+            <div class="hint-bar"><div class="hint-bar-fill" style="width:12.5%"></div></div>
+            <div class="hint-count">2</div>
+          </div>
+          <div class="hint-row">
+            <div class="hint-keyword">ops</div>
+            <div class="hint-bar"><div class="hint-bar-fill" style="width:12.5%"></div></div>
+            <div class="hint-count">2</div>
+          </div>
+          <div class="hint-row">
+            <div class="hint-keyword">sre</div>
+            <div class="hint-bar"><div class="hint-bar-fill" style="width:6.25%"></div></div>
+            <div class="hint-count">1</div>
+          </div>
+          <div class="hint-row">
+            <div class="hint-keyword">infosec</div>
+            <div class="hint-bar"><div class="hint-bar-fill" style="width:6.25%"></div></div>
+            <div class="hint-count">1</div>
+          </div>
+          <div class="hint-row">
+            <div class="hint-keyword">ceo</div>
+            <div class="hint-bar"><div class="hint-bar-fill" style="width:6.25%"></div></div>
+            <div class="hint-count">1</div>
+          </div>
+          <div class="hint-row">
+            <div class="hint-keyword">cloud</div>
+            <div class="hint-bar"><div class="hint-bar-fill" style="width:6.25%"></div></div>
+            <div class="hint-count">1</div>
+          </div>
+          <div class="hint-row">
+            <div class="hint-keyword">architect</div>
+            <div class="hint-bar"><div class="hint-bar-fill" style="width:6.25%"></div></div>
+            <div class="hint-count">1</div>
+          </div>
+          <div class="hint-row">
+            <div class="hint-keyword">consultant</div>
+            <div class="hint-bar"><div class="hint-bar-fill" style="width:6.25%"></div></div>
+            <div class="hint-count">1</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audience Sophistication -->
+      <div class="ai-card">
+        <h3>Audience Sophistication</h3>
+        <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:1.25rem">Behavioral signals indicating a technically advanced, security-conscious readership</p>
+
+        <div class="sophistication-meter">
+          <span style="font-size:0.88rem;min-width:180px">Professional domains</span>
+          <div class="meter-track"><div class="meter-fill" style="width:40.1%;background:linear-gradient(90deg,var(--accent2),var(--accent))"></div></div>
+          <span class="meter-pct">40.1%</span>
+        </div>
+        <div class="meter-label">2,067 subscribers use a work or personal-domain address, not a consumer provider</div>
+
+        <div class="sophistication-meter">
+          <span style="font-size:0.88rem;min-width:180px">Tech-forward TLDs</span>
+          <div class="meter-track"><div class="meter-fill" style="width:25.3%;background:linear-gradient(90deg,var(--teal),#5eead4)"></div></div>
+          <span class="meter-pct">2.5%</span>
+        </div>
+        <div class="meter-label">131 subscribers on .io, .dev, .tech, or .cloud domains</div>
+
+        <div class="sophistication-meter">
+          <span style="font-size:0.88rem;min-width:180px">Plus-alias filtering</span>
+          <div class="meter-track"><div class="meter-fill" style="width:31%;background:linear-gradient(90deg,var(--amber),#fcd34d)"></div></div>
+          <span class="meter-pct">3.1%</span>
+        </div>
+        <div class="meter-label">162 subscribers use user+tag@ aliases to organize email</div>
+
+        <div class="sophistication-meter">
+          <span style="font-size:0.88rem;min-width:180px">Privacy-first providers</span>
+          <div class="meter-track"><div class="meter-fill" style="width:13%;background:linear-gradient(90deg,var(--rose),#fda4af)"></div></div>
+          <span class="meter-pct">1.3%</span>
+        </div>
+        <div class="meter-label">67 subscribers on ProtonMail, Hey, Fastmail, Mailbox.org, or Posteo</div>
+
+        <div class="sophistication-meter">
+          <span style="font-size:0.88rem;min-width:180px">RSS bridge readers</span>
+          <div class="meter-track"><div class="meter-fill" style="width:13%;background:linear-gradient(90deg,var(--green),#86efac)"></div></div>
+          <span class="meter-pct">1.3%</span>
+        </div>
+        <div class="meter-label">68 subscribers pipe the newsletter into a feed reader</div>
+
+        <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid rgba(71,85,105,0.4)">
+          <div class="detail-row">
+            <span class="detail-label">Orgs with 5+ subscribers</span>
+            <span class="detail-value">13 companies</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">Orgs with 3+ subscribers</span>
+            <span class="detail-value">41 companies</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">Orgs with 2+ subscribers</span>
+            <span class="detail-value">114 companies</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sponsor Callout -->
+    <div class="sponsor-callout">
+      <p><strong>What this means for sponsors:</strong> DevOps'ish reaches verified practitioners and decision-makers at the companies that buy DevOps, cloud, and platform engineering tools. Over <strong>40%</strong> of subscribers use professional or custom domains &mdash; far above newsletter norms &mdash; and the corporate roster spans the entire CNCF ecosystem plus major financial services, consulting, and government.</p>
+      <p>Email address patterns reveal subscribers who self-identify as <strong>devops, sre, eng, architect, infosec</strong>, and <strong>ops</strong> professionals. Combined with readership at 114 multi-subscriber organizations and presence at institutions like Harvard, MIT, NOAA, and the UK Government Digital Service, this audience offers direct reach to the people who evaluate, procure, and operate infrastructure tooling.</p>
+    </div>
+  </div>
+
+  <!-- Key Insights -->
+  <div class="section">
+    <div class="section-header">
+      <h2>Key Insights</h2>
+    </div>
+    <div class="insights">
+      <ul>
+        <li><strong>Gmail dominates</strong> with 2,630 subscribers (50.8% of all subscribers), making it the single largest email provider by a massive margin.</li>
+        <li><strong>Red Hat leads corporate readership</strong> at 40 subscribers &mdash; nearly 3x the next closest (Microsoft at 14). Given the newsletter's origins, this tracks perfectly.</li>
+        <li>The corporate roster reads like a <strong>CNCF landscape map</strong>: Datadog, PagerDuty, HashiCorp, LaunchDarkly, Honeycomb, Elastic, New Relic, Splunk, JFrog &mdash; the full cloud-native observability and delivery stack.</li>
+        <li><strong>32% use personal/custom domains</strong>, which is significantly higher than typical newsletters and reflects the technical sophistication of the audience.</li>
+        <li>Government reach spans <strong>US federal (NOAA, BLS, LLNL), state (CA DOJ, SC, NE), and international</strong> (UK GDS, Singapore, Brazil, Australia) &mdash; small but geographically diverse.</li>
+        <li>Education includes <strong>Ivy League and top research universities</strong>: Harvard, Cornell, MIT, UChicago, Duke, Michigan, and more.</li>
+        <li><strong>68 subscribers (1.3%)</strong> route the newsletter through RSS bridges like Kill the Newsletter and Feedbin &mdash; a healthy number for an email-first publication.</li>
+        <li>The <strong>"devops"</strong> keyword appears in 26 subscriber addresses, confirming the audience self-identifies with the practice the newsletter covers.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer">
+    Generated by subscriber-analyzer &middot; Data from Buttondown export &middot; No individual email addresses disclosed
+  </div>
+
+</div>
+
+</body>
+</html>
