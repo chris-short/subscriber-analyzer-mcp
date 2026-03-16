@@ -197,4 +197,4 @@ MIT — see [LICENSE](LICENSE).
 
 ---
 
-*Built to analyze the [DevOpsish](https://devopsish.com) subscriber list.*
+*Built to analyze the [DevOps'ish](https://devopsish.com) subscriber list.*
